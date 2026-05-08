@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { bookingAPI } from '../services/api'
 
 function BookingModal({ doctor, onClose, onSubmit }) {
   const [formData, setFormData] = useState({
@@ -9,6 +10,8 @@ function BookingModal({ doctor, onClose, onSubmit }) {
     time: '9:00 AM',
     reason: ''
   })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
   const times = [
     '9:00 AM', '10:00 AM', '11:00 AM',
@@ -21,18 +24,40 @@ function BookingModal({ doctor, onClose, onSubmit }) {
       ...prev,
       [name]: value
     }))
+    if (error) setError('')
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    
-    if (!formData.patientName || !formData.email || !formData.phone || 
-        !formData.date || !formData.reason) {
-      alert('Please fill in all fields')
+
+    if (!formData.patientName || !formData.email || !formData.phone ||
+      !formData.date || !formData.reason) {
+      setError('Please fill in all fields')
       return
     }
-    
-    onSubmit(formData)
+
+    setLoading(true)
+    setError('')
+
+    try {
+      const bookingPayload = {
+        ...formData,
+        doctorName: doctor.name,
+        specialty: doctor.specialty
+      }
+
+      const response = await bookingAPI.createBooking(bookingPayload)
+
+      if (response.success) {
+        onSubmit({ ...formData, bookingId: response.booking.bookingId })
+      } else {
+        setError(response.error || 'Booking failed. Please try again.')
+      }
+    } catch (err) {
+      setError('Could not connect to server. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const today = new Date().toISOString().split('T')[0]
@@ -48,18 +73,18 @@ function BookingModal({ doctor, onClose, onSubmit }) {
         <form onSubmit={handleSubmit} className="booking-form">
           <div className="form-group">
             <label>Doctor</label>
-            <input 
-              type="text" 
-              value={doctor.name} 
-              disabled 
+            <input
+              type="text"
+              value={`${doctor.name} — ${doctor.specialty}`}
+              disabled
               className="input-disabled"
             />
           </div>
 
           <div className="form-group">
             <label htmlFor="patientName">Patient Name *</label>
-            <input 
-              type="text" 
+            <input
+              type="text"
               id="patientName"
               name="patientName"
               placeholder="Enter your full name"
@@ -71,8 +96,8 @@ function BookingModal({ doctor, onClose, onSubmit }) {
 
           <div className="form-group">
             <label htmlFor="email">Email *</label>
-            <input 
-              type="email" 
+            <input
+              type="email"
               id="email"
               name="email"
               placeholder="Enter your email"
@@ -84,8 +109,8 @@ function BookingModal({ doctor, onClose, onSubmit }) {
 
           <div className="form-group">
             <label htmlFor="phone">Phone *</label>
-            <input 
-              type="tel" 
+            <input
+              type="tel"
               id="phone"
               name="phone"
               placeholder="Enter your phone number"
@@ -97,8 +122,8 @@ function BookingModal({ doctor, onClose, onSubmit }) {
 
           <div className="form-group">
             <label htmlFor="date">Preferred Date *</label>
-            <input 
-              type="date" 
+            <input
+              type="date"
               id="date"
               name="date"
               value={formData.date}
@@ -110,7 +135,7 @@ function BookingModal({ doctor, onClose, onSubmit }) {
 
           <div className="form-group">
             <label htmlFor="time">Preferred Time *</label>
-            <select 
+            <select
               id="time"
               name="time"
               value={formData.time}
@@ -125,8 +150,8 @@ function BookingModal({ doctor, onClose, onSubmit }) {
 
           <div className="form-group">
             <label htmlFor="reason">Reason for Visit *</label>
-            <input 
-              type="text" 
+            <input
+              type="text"
               id="reason"
               name="reason"
               placeholder="Brief description of your health concern"
@@ -136,19 +161,27 @@ function BookingModal({ doctor, onClose, onSubmit }) {
             />
           </div>
 
+          {error && (
+            <div className="form-error" style={{ color: 'red', marginBottom: '10px', fontSize: '14px' }}>
+              ⚠️ {error}
+            </div>
+          )}
+
           <div className="modal-buttons">
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="btn btn-secondary"
               onClick={onClose}
+              disabled={loading}
             >
               Cancel
             </button>
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               className="btn btn-primary"
+              disabled={loading}
             >
-              Confirm Booking
+              {loading ? 'Booking...' : 'Confirm Booking'}
             </button>
           </div>
         </form>
